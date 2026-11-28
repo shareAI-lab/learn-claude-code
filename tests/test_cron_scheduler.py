@@ -154,6 +154,46 @@ def test_failed_model_call_restores_delivery_without_duplicate_message():
         assert job.id in lesson.scheduled_jobs
 
 
+def test_queue_processor_delivers_later_jobs_after_a_stop_hook_fails(capsys):
+    with tempfile.TemporaryDirectory() as tmp:
+        lesson = load_lesson(Path(tmp))
+        lesson.schedule_job("0 9 * * *", "first report", recurring=False)
+        lesson.schedule_job("0 10 * * *", "later report", recurring=False)
+        delivered = []
+
+        def reply(*, messages, **_):
+            delivered.append(messages[-1]["content"])
+            return types.SimpleNamespace(content=[
+                types.SimpleNamespace(type="text", text="report complete"),
+            ])
+
+        def fail_first_stop(_messages):
+            if len(delivered) == 1:
+                raise RuntimeError("stop hook failed")
+
+        lesson.client.messages.create = reply
+        lesson.register_hook("Stop", fail_first_stop)
+        ticks = iter((datetime(2026, 8, 10, 9), datetime(2026, 8, 10, 10)))
+
+        def wait_for_next_tick(_timeout):
+            moment = next(ticks, None)
+            if moment is None:
+                return True
+            lesson.poll_due_jobs(moment)
+            return False
+
+        stop_event = threading.Event()
+        with patch.object(stop_event, "wait", side_effect=wait_for_next_tick):
+            lesson.queue_processor_loop(stop_event)
+
+        assert delivered == ["[Scheduled] first report", "[Scheduled] later report"]
+        assert lesson.scheduled_jobs == {}
+        assert not lesson.agent_lock.locked()
+        assert "scheduled turn failed: RuntimeError: stop hook failed" in (
+            capsys.readouterr().out
+        )
+
+
 def test_scheduled_turn_never_reads_interactive_permission_input():
     with tempfile.TemporaryDirectory() as tmp:
         lesson = load_lesson(Path(tmp))

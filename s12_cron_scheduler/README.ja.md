@@ -90,9 +90,13 @@ def queue_processor_loop(stop_event=RUNTIME_STOP):
         try:
             if has_cron_queue():
                 run_agent_turn_locked()
+        except Exception as error:
+            print(f"  [cron] scheduled turn failed: {type(error).__name__}: {error}")
         finally:
             agent_lock.release()
 ```
+
+定時ターンで予期しない例外が発生した場合、キュープロセッサはエラーを表示してポーリングを続ける。どちらの場合もロックは解放され、後続の定時ターンや対話ターンは引き続き実行できる。
 
 Agent Loop は期限に達したジョブをキューから取り出し、それぞれを新しい user message として追加する。
 

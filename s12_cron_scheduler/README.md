@@ -90,9 +90,13 @@ def queue_processor_loop(stop_event=RUNTIME_STOP):
         try:
             if has_cron_queue():
                 run_agent_turn_locked()
+        except Exception as error:
+            print(f"  [cron] scheduled turn failed: {type(error).__name__}: {error}")
         finally:
             agent_lock.release()
 ```
+
+If a scheduled turn raises an unexpected error, the queue processor reports it and keeps polling. The lock is released either way, so later scheduled or interactive turns can still run.
 
 The Agent Loop takes due jobs from the queue and appends each one as a new user message:
 
