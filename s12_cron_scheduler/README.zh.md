@@ -90,9 +90,13 @@ def queue_processor_loop(stop_event=RUNTIME_STOP):
         try:
             if has_cron_queue():
                 run_agent_turn_locked()
+        except Exception as error:
+            print(f"  [cron] scheduled turn failed: {type(error).__name__}: {error}")
         finally:
             agent_lock.release()
 ```
+
+如果定时回合抛出意外异常，队列处理线程会报告错误并继续轮询。无论回合是否成功，锁都会释放，后续定时回合和交互回合仍可执行。
 
 Agent Loop 从队列取出到期任务，并把它们作为新的用户消息追加：
 

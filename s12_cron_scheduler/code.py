@@ -731,6 +731,8 @@ def queue_processor_loop(stop_event: threading.Event = RUNTIME_STOP):
         try:
             if has_cron_queue():
                 run_agent_turn_locked()
+        except Exception as error:
+            print(f"  [cron] scheduled turn failed: {type(error).__name__}: {error}")
         finally:
             agent_lock.release()
 
