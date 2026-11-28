@@ -74,18 +74,26 @@ CONSOLIDATE_THRESHOLD = 10
 CONSOLIDATE_INPUT_CHAR_LIMIT = 20000
 
 def parse_frontmatter(text: str) -> tuple[dict, str]:
-    if not text.startswith("---\n"):
+    # Line-based parsing (same approach as s07): the closing "---" must be a
+    # line of its own, so a "---" inside a value cannot end the frontmatter,
+    # and \r\n line endings are tolerated.
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].rstrip("\r\n") != "---":
         return {}, text
-    parts = text.split("---", 2)
-    if len(parts) < 3:
+    closing_index = next(
+        (index for index, line in enumerate(lines[1:], start=1)
+         if line.rstrip("\r\n") == "---"),
+        None,
+    )
+    if closing_index is None:
         return {}, text
     try:
-        metadata = yaml.safe_load(parts[1]) or {}
+        metadata = yaml.safe_load("".join(lines[1:closing_index])) or {}
     except yaml.YAMLError:
         return {}, text
     if not isinstance(metadata, dict):
         return {}, text
-    return metadata, parts[2].lstrip()
+    return metadata, "".join(lines[closing_index + 1:]).strip()
 
 def memory_slug(name: str) -> str:
     slug = re.sub(r"[^\w]+", "-", name.lower()).strip("-_")
