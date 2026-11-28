@@ -221,4 +221,4 @@ Agent 现在能安全执行操作了。但它有没有停下来想过"我应该�
 s05 TodoWrite → 给 Agent 一个计划工具。先列清单，再做。
 
 
-<!-- translation-sync: zh@v1, en@v0, ja@v0 -->
+<!-- translation-sync: zh@v1, en@v1, ja@v1 -->
