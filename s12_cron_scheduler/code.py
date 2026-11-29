@@ -408,11 +408,11 @@ def load_durable_jobs():
                 error = validate_cron(job.cron)
                 if error:
                     raise ValueError(error)
-                if not job.id.startswith("cron_"):
+                if not isinstance(job.id, str) or not job.id.startswith("cron_"):
                     raise ValueError("invalid job ID")
-                if not job.prompt.strip():
+                if not isinstance(job.prompt, str) or not job.prompt.strip():
                     raise ValueError("prompt cannot be empty")
-            except (TypeError, ValueError) as error:
+            except (AttributeError, TypeError, ValueError) as error:
                 print(f"  [cron] skipped invalid saved job: {error}")
                 continue
             scheduled_jobs[job.id] = job
