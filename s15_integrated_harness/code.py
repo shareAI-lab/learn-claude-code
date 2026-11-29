@@ -758,7 +758,11 @@ def scan_skills():
             continue
         if not manifest.resolve().is_relative_to(skills_root):
             continue
-        raw = manifest.read_text(encoding="utf-8")
+        try:
+            raw = manifest.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as error:
+            print(f"  [skills] skipped {manifest}: {error}")
+            continue
         meta, body = _parse_frontmatter(raw)
         raw_name = meta.get("name")
         name = raw_name.strip() if isinstance(raw_name, str) else ""
