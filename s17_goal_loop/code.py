@@ -609,11 +609,14 @@ class AgentSession:
             command = arguments.get("command", "")
             if not isinstance(command, str):
                 return "Permission denied: shell command must be a string"
+            # cmd.exe keywords are case-insensitive and extra whitespace still
+            # runs the same program, so match against a normalized copy.
+            normalized = " ".join(command.casefold().split())
             for pattern in DENY_LIST:
-                if pattern in command:
+                if pattern in normalized:
                     return f"Permission denied by deny list: {pattern}"
             if contains_destructive_command(command) or any(
-                keyword in command for keyword in DESTRUCTIVE
+                keyword in normalized for keyword in DESTRUCTIVE
             ):
                 print(f"\n[permission] {name}({arguments})")
                 if input("Allow? [y/N] ").strip().lower() not in {"y", "yes"}:
