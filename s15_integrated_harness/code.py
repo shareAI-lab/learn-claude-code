@@ -1130,8 +1130,19 @@ class MessageBus:
         inbox = self._path(agent)
         if not inbox.exists():
             return []
-        msgs = [json.loads(line) for line in inbox.read_text(encoding="utf-8").splitlines()
-                if line.strip()]
+        msgs = []
+        for line in inbox.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError as error:
+                print(f"  [bus] skipped corrupt message in {inbox.name}: {error}")
+                continue
+            if not isinstance(msg, dict):
+                print(f"  [bus] skipped non-object message in {inbox.name}")
+                continue
+            msgs.append(msg)
         inbox.unlink()
         return msgs
 
