@@ -192,9 +192,15 @@ class SimpleJsonSchema:
             return (isinstance(value, str), None if isinstance(value, str) else "expected string")
         if t == "boolean":
             return (isinstance(value, bool), None if isinstance(value, bool) else "expected boolean")
-        if t in ("number", "integer"):
+        if t == "number":
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
             return (ok, None if ok else "expected number")
+        if t == "integer":
+            # JSON Schema counts 3.0 as an integer but rejects 3.7.
+            ok = (
+                isinstance(value, int) and not isinstance(value, bool)
+            ) or (isinstance(value, float) and value.is_integer())
+            return (ok, None if ok else "expected integer")
         return True, None
 
 
