@@ -71,7 +71,7 @@ def run_read(path, limit=None):
 
 def run_write(path, content):
     safe_path(path).write_text(content, encoding="utf-8")
-    return f"Wrote {len(content)} bytes to {path}"
+    return f"Wrote {len(content.encode('utf-8'))} bytes to {path}"
 
 def run_edit(path, old_text, new_text):
     text = safe_path(path).read_text(encoding="utf-8")
