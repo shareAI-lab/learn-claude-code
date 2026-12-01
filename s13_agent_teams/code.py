@@ -706,7 +706,7 @@ def run_write(path: str, content: str, cwd: Path | None = None) -> str:
         fp = safe_path(path, cwd)
         fp.parent.mkdir(parents=True, exist_ok=True)
         fp.write_text(content, encoding="utf-8")
-        return f"Wrote {len(content)} bytes to {path}"
+        return f"Wrote {len(content.encode('utf-8'))} bytes to {path}"
     except Exception as e:
         return f"Error: {e}"
 

@@ -800,7 +800,7 @@ class AgentSession:
             content = str(arguments["content"])
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-            return f"Wrote {len(content)} bytes to {path.relative_to(self.workdir)}"
+            return f"Wrote {len(content.encode('utf-8'))} bytes to {path.relative_to(self.workdir)}"
 
         if name == "edit_file":
             path = self._safe_path(str(arguments["path"]))

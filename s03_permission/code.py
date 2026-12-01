@@ -98,7 +98,7 @@ def run_write(path: str, content: str) -> str:
         file_path = (WORKDIR / path).resolve()
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_text(content, encoding="utf-8")
-        return f"Wrote {len(content)} bytes to {path}"
+        return f"Wrote {len(content.encode('utf-8'))} bytes to {path}"
     except Exception as e:
         return f"Error: {e}"
 

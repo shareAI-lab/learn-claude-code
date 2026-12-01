@@ -96,7 +96,7 @@ def run_write(path: str, content: str) -> str:
         target = (WORKDIR / path).resolve()
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
-        return f"Wrote {len(content)} bytes to {path}"
+        return f"Wrote {len(content.encode('utf-8'))} bytes to {path}"
     except Exception as exc:
         return f"Error: {exc}"
 
