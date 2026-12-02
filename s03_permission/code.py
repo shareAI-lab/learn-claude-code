@@ -206,6 +206,12 @@ def check_permission(block) -> bool:
         if reason:
             print(f"\n\033[31m[blocked] {reason}\033[0m")
             return False
+    if block.name in {"read_file", "write_file", "edit_file"}:
+        # The model can send any JSON value here; joining a non-string path
+        # raises TypeError and would abort the whole turn.
+        if not isinstance(block.input.get("path"), str):
+            print("\n\033[31m[blocked] file tools need a string path\033[0m")
+            return False
     reason = check_rules(block.name, block.input)
     if reason:
         decision = ask_user(block.name, block.input, reason)
