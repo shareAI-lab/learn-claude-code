@@ -110,6 +110,12 @@ def check_permission(block) -> bool:
             return False
 
     # 闸门 2 + 3: 规则匹配 → 用户审批
+    # A model can send any JSON value; resolving a non-string path raises
+    if block.name in {"read_file", "write_file", "edit_file"}:
+        if not isinstance(block.input.get("path"), str):
+            print("\n⛔ file tools need a string path")
+            return False
+
     reason = check_rules(block.name, block.input)
     if reason:
         decision = ask_user(block.name, block.input, reason)
