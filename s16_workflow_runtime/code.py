@@ -601,6 +601,7 @@ class WorkflowTool:
             "task": serialize_task(task),
         })
 
+        failure: BaseException | None = None
         try:
             ctx = ExecutionState(
                 task, journal, RUNNER_FACTORY(), Budget(args.get("budget")), args
@@ -610,6 +611,10 @@ class WorkflowTool:
         except Exception as e:                          # failed / stopped close the loop too
             task.status = "failed"
             result = {"error": str(e)}
+        except BaseException as e:                      # cancellation still needs a record
+            task.status = "failed"
+            result = {"error": str(e) or type(e).__name__}
+            failure = e
         finally:
             journal.close()
 
@@ -624,6 +629,8 @@ class WorkflowTool:
         task.event("task_notification", status=task.status,
                    agents=task.usage["agents"], tokens=task.usage["tokens"],
                    outputFile=f".runtime/{run_id}.output.json")
+        if failure is not None:
+            raise failure
         return {"launched": launched, "result": result, "task": task}
 
 
