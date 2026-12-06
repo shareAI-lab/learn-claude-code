@@ -550,10 +550,29 @@ def agent_loop(messages: list, active_request: str):
     reactive_retries = 0
     while True:
         messages[:] = COMPACTOR.prepare(messages, active_request)
+        cache_control = {"type": "ephemeral"}
+        cached_tools = TOOLS.copy()
+        cached_tools[-1] = {**TOOLS[-1], "cache_control": cache_control}
+        cached_messages = messages.copy()
+        last_message = {**messages[-1]}
+        if isinstance(last_message["content"], str):
+            last_message["content"] = [
+                {"type": "text", "text": last_message["content"]}
+            ]
+        else:
+            last_message["content"] = [
+                dict(block) for block in last_message["content"]
+            ]
+        last_message["content"][-1]["cache_control"] = cache_control
+        cached_messages[-1] = last_message
         try:
             response = client.messages.create(
-                model=MODEL, system=SYSTEM, messages=messages,
-                tools=TOOLS, max_tokens=8000,
+                model=MODEL,
+                system=[{
+                    "type": "text", "text": SYSTEM,
+                    "cache_control": cache_control,
+                }],
+                messages=cached_messages, tools=cached_tools, max_tokens=8000,
             )
             reactive_retries = 0
         except Exception as error:

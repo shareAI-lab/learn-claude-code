@@ -247,10 +247,29 @@ def agent_loop(messages, active_request):
     while True:
         messages[:] = COMPACTOR.prepare(messages, active_request)
 
+        cache_control = {"type": "ephemeral"}
+        cached_tools = TOOLS.copy()
+        cached_tools[-1] = {**TOOLS[-1], "cache_control": cache_control}
+        cached_messages = messages.copy()
+        last_message = {**messages[-1]}
+        if isinstance(last_message["content"], str):
+            last_message["content"] = [
+                {"type": "text", "text": last_message["content"]}
+            ]
+        else:
+            last_message["content"] = [
+                dict(block) for block in last_message["content"]
+            ]
+        last_message["content"][-1]["cache_control"] = cache_control
+        cached_messages[-1] = last_message
         try:
             response = client.messages.create(
-                model=MODEL, system=SYSTEM, messages=messages,
-                tools=TOOLS, max_tokens=8000)
+                model=MODEL,
+                system=[{
+                    "type": "text", "text": SYSTEM,
+                    "cache_control": cache_control,
+                }],
+                messages=cached_messages, tools=cached_tools, max_tokens=8000)
             reactive_retries = 0
         except Exception as error:
             message = str(error).lower()
@@ -265,7 +284,7 @@ def agent_loop(messages, active_request):
             raise
 ```
 
-每次调用模型前都会经过同一条管线。CLI 在追加 `query` 后调用 `agent_loop(history, query)`；只有真正发生裁剪并移除了所有可见副本时，`prepare` 才会补回 `active_request`。因此压缩多少次都不会丢失本轮请求。只有 `micro_compact` 处理后仍超过阈值，或者 API 明确拒绝上下文时，代码才会请求模型生成摘要。
+每次调用模型前都会经过同一条管线。CLI 在追加 `query` 后调用 `agent_loop(history, query)`；只有真正发生裁剪并移除了所有可见副本时，`prepare` 才会补回 `active_request`。因此压缩多少次都不会丢失本轮请求。只有 `micro_compact` 处理后仍超过阈值，或者 API 明确拒绝上下文时，代码才会请求模型生成摘要。每次发送请求前的副本还会在最后一个工具定义、系统提示和最新消息上添加临时缓存断点，且不会修改保存的历史；在压缩改变前缀之前，后续轮次可以复用这部分缓存。
 
 
 ## compact 工具

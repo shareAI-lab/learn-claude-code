@@ -247,10 +247,29 @@ def agent_loop(messages, active_request):
     while True:
         messages[:] = COMPACTOR.prepare(messages, active_request)
 
+        cache_control = {"type": "ephemeral"}
+        cached_tools = TOOLS.copy()
+        cached_tools[-1] = {**TOOLS[-1], "cache_control": cache_control}
+        cached_messages = messages.copy()
+        last_message = {**messages[-1]}
+        if isinstance(last_message["content"], str):
+            last_message["content"] = [
+                {"type": "text", "text": last_message["content"]}
+            ]
+        else:
+            last_message["content"] = [
+                dict(block) for block in last_message["content"]
+            ]
+        last_message["content"][-1]["cache_control"] = cache_control
+        cached_messages[-1] = last_message
         try:
             response = client.messages.create(
-                model=MODEL, system=SYSTEM, messages=messages,
-                tools=TOOLS, max_tokens=8000)
+                model=MODEL,
+                system=[{
+                    "type": "text", "text": SYSTEM,
+                    "cache_control": cache_control,
+                }],
+                messages=cached_messages, tools=cached_tools, max_tokens=8000)
             reactive_retries = 0
         except Exception as error:
             message = str(error).lower()
@@ -265,7 +284,7 @@ def agent_loop(messages, active_request):
             raise
 ```
 
-すべてのモデル呼び出しが同じパイプラインを通ります。CLI は `query` を追加した後に `agent_loop(history, query)` を呼びます。実際に切り詰められ、見えるコピーがすべて削除された場合にだけ、`prepare` は `active_request` を追加し直します。そのため、圧縮を繰り返しても現在の要求は失われません。`micro_compact` の後も上限を超える場合、または API が拒否した場合にだけ、コードはモデルへ要約を依頼します。
+すべてのモデル呼び出しが同じパイプラインを通ります。CLI は `query` を追加した後に `agent_loop(history, query)` を呼びます。実際に切り詰められ、見えるコピーがすべて削除された場合にだけ、`prepare` は `active_request` を追加し直します。そのため、圧縮を繰り返しても現在の要求は失われません。`micro_compact` の後も上限を超える場合、または API が拒否した場合にだけ、コードはモデルへ要約を依頼します。各リクエスト用コピーでは、最後のツール定義、システムプロンプト、最新メッセージに一時的なキャッシュブレークポイントも追加し、保存済みの履歴は変更しません。圧縮によって接頭辞が変わるまで、後続ターンはそのキャッシュを再利用できます。
 
 
 ## compact ツール
