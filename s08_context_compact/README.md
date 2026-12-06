@@ -247,10 +247,29 @@ def agent_loop(messages, active_request):
     while True:
         messages[:] = COMPACTOR.prepare(messages, active_request)
 
+        cache_control = {"type": "ephemeral"}
+        cached_tools = TOOLS.copy()
+        cached_tools[-1] = {**TOOLS[-1], "cache_control": cache_control}
+        cached_messages = messages.copy()
+        last_message = {**messages[-1]}
+        if isinstance(last_message["content"], str):
+            last_message["content"] = [
+                {"type": "text", "text": last_message["content"]}
+            ]
+        else:
+            last_message["content"] = [
+                dict(block) for block in last_message["content"]
+            ]
+        last_message["content"][-1]["cache_control"] = cache_control
+        cached_messages[-1] = last_message
         try:
             response = client.messages.create(
-                model=MODEL, system=SYSTEM, messages=messages,
-                tools=TOOLS, max_tokens=8000)
+                model=MODEL,
+                system=[{
+                    "type": "text", "text": SYSTEM,
+                    "cache_control": cache_control,
+                }],
+                messages=cached_messages, tools=cached_tools, max_tokens=8000)
             reactive_retries = 0
         except Exception as error:
             message = str(error).lower()
@@ -265,7 +284,7 @@ def agent_loop(messages, active_request):
             raise
 ```
 
-Every model call enters through the same pipeline. After appending `query`, the CLI calls `agent_loop(history, query)`, and `prepare` restores `active_request` only if a real snip removed every visible copy. Repeated compaction therefore cannot lose the current request. The code asks for a summary only when `micro_compact` still leaves the context above the limit or when the API rejects it.
+Every model call enters through the same pipeline. After appending `query`, the CLI calls `agent_loop(history, query)`, and `prepare` restores `active_request` only if a real snip removed every visible copy. Repeated compaction therefore cannot lose the current request. The code asks for a summary only when `micro_compact` still leaves the context above the limit or when the API rejects it. Each request copy also adds ephemeral cache breakpoints to the last tool definition, system prompt, and newest message without mutating the stored history. Later turns can reuse that cached prefix until compaction changes it.
 
 
 ## The compact Tool
