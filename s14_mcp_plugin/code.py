@@ -294,6 +294,11 @@ def connect_mcp(name: str) -> str:
         return f"Unknown server '{name}'. Available: {', '.join(MOCK_SERVERS)}"
     server = factory()
     mcp_clients[name] = server
+    try:
+        assemble_tool_pool()
+    except ValueError as exc:
+        mcp_clients.pop(name, None)
+        return f"Cannot connect to MCP server '{name}': {exc}"
     names = ", ".join(tool["name"] for tool in server.tools)
     print(f"  [mcp] connected: {name} -> {names}")
     return (
@@ -489,6 +494,12 @@ def agent_loop(messages: list):
     while True:
         try:
             tools, handlers = assemble_tool_pool()
+        except ValueError as exc:
+            print(f"[mcp] tool pool unavailable: {exc}")
+            trigger_hooks("Stop", messages)
+            return
+
+        try:
             response = client.messages.create(
                 model=MODEL,
                 system=assemble_system_prompt(),

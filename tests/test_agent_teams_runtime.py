@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import multiprocessing
 import os
 import shlex
@@ -932,6 +934,108 @@ class AgentTeamsRuntimeTests(unittest.TestCase):
                         ValueError, "collision.*mcp__docs_one__get_version"
                     ):
                         lesson.assemble_tool_pool()
+
+    def test_s14_connect_mcp_rolls_back_invalid_servers_and_keeps_later_turns_working(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = load_lesson(
+                Path(tmp), ROOT / "s14_mcp_plugin" / "code.py"
+            )
+
+            def make_server(name: str, tool_name: str, schema: dict | None = None):
+                server = lesson.MCPClient(name)
+                tool_def = {"name": tool_name}
+                if schema is not None:
+                    tool_def["inputSchema"] = schema
+                server.register([tool_def], {tool_name: lambda: "ok"})
+                return server
+
+            long_tool = "x" * 70
+            lesson.MOCK_SERVERS.update({
+                "too_long": lambda: make_server("too_long", long_tool),
+                "bad_schema": lambda: make_server(
+                    "bad_schema", "ping", {"type": "array"}
+                ),
+                "docs.one": lambda: make_server("docs.one", "get.version"),
+                "docs_one": lambda: make_server("docs_one", "get_version"),
+            })
+
+            long_err = lesson.connect_mcp("too_long")
+            self.assertIn("Cannot connect to MCP server 'too_long':", long_err)
+            self.assertIn("longer than 64 characters", long_err)
+            self.assertEqual(lesson.mcp_clients, {})
+
+            schema_err = lesson.connect_mcp("bad_schema")
+            self.assertIn("Cannot connect to MCP server 'bad_schema':", schema_err)
+            self.assertIn("Invalid input schema", schema_err)
+            self.assertEqual(lesson.mcp_clients, {})
+
+            self.assertIn(
+                "Connected to MCP server 'docs.one'",
+                lesson.connect_mcp("docs.one"),
+            )
+            collision_err = lesson.connect_mcp("docs_one")
+            self.assertIn("Cannot connect to MCP server 'docs_one':", collision_err)
+            self.assertIn("collision", collision_err)
+            self.assertEqual(list(lesson.mcp_clients), ["docs.one"])
+
+            responses = [
+                types.SimpleNamespace(
+                    stop_reason="tool_use",
+                    content=[
+                        types.SimpleNamespace(
+                            type="tool_use",
+                            id="call_1",
+                            name="connect_mcp",
+                            input={"name": "too_long"},
+                        )
+                    ],
+                ),
+                types.SimpleNamespace(
+                    stop_reason="end_turn",
+                    content=[types.SimpleNamespace(type="text", text="recovered")],
+                ),
+            ]
+            calls = []
+
+            def fake_create(**kwargs):
+                calls.append(kwargs)
+                return responses.pop(0)
+
+            lesson.client.messages.create = fake_create
+            messages = [{"role": "user", "content": "connect to too_long"}]
+            with contextlib.redirect_stdout(io.StringIO()):
+                lesson.agent_loop(messages)
+
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(list(lesson.mcp_clients), ["docs.one"])
+            self.assertIn(
+                "Cannot connect to MCP server 'too_long':",
+                messages[2]["content"][0]["content"],
+            )
+            self.assertEqual(messages[-1]["role"], "assistant")
+            self.assertEqual(messages[-1]["content"][0].text, "recovered")
+
+    def test_s14_agent_loop_reports_poisoned_tool_pool_without_faking_assistant_turn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lesson = load_lesson(
+                Path(tmp), ROOT / "s14_mcp_plugin" / "code.py"
+            )
+            bad = lesson.MCPClient("bad")
+            long_tool = "x" * 70
+            bad.register([{"name": long_tool}], {long_tool: lambda: "ok"})
+            lesson.mcp_clients["bad"] = bad
+
+            calls = []
+            lesson.client.messages.create = lambda **kwargs: calls.append(kwargs)
+            messages = [{"role": "user", "content": "hello"}]
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                lesson.agent_loop(messages)
+
+            self.assertEqual(calls, [])
+            self.assertEqual(messages, [{"role": "user", "content": "hello"}])
+            self.assertIn("[mcp] tool pool unavailable:", buf.getvalue())
+            self.assertIn("longer than 64 characters", buf.getvalue())
 
     def test_plan_rejection_requires_a_new_submission(self):
         with tempfile.TemporaryDirectory() as tmp:
