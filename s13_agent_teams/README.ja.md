@@ -78,7 +78,7 @@ s11 の background task と s12 の scheduled task は本章へ持ち込まな�
 確認後にチームメイトを起動します。
 ```
 
-ユーザーが「始めてください」と返した後、Lead は `spawn_teammate` を呼べる。Lead は先に Task を作り、初期 `task_id` をチームメイトへ渡す。ユーザーが目標を示し、Lead がチームを設計し、ユーザーが実行境界を確認する。
+ユーザーが「始めてください」と返した後、Lead は `spawn_teammate` を呼べる。Lead は先に Task を作り、別の作業ディレクトリが必要な場合は pending かつ owner なしのうちに `create_worktree` を呼び、それから初期 `task_id` を `spawn_teammate` へ渡す。ユーザーが目標を示し、Lead がチームを設計し、ユーザーが実行境界を確認する。
 
 ### 2. 各チームメイトは独立したループを持つ
 
@@ -277,7 +277,7 @@ class Task:
 create_worktree(name="auth-refactor", task_id="task_1a2b3c4d")
 ```
 
-`create_worktree` は Lead 専用ツールである。pending、owner なし、worktree 未設定のタスクを受け取り、名前、パス、ブランチ、Git registry を確認する。checkout の作成後にだけタスクへ紐付ける。Git が失敗を返しても branch や登録済み checkout が残った場合は partial operation を報告し、task は未紐付けのまま、それらを manual recovery 用に保持する。チームメイトが使うのはタスクツールとファイルツールである。
+`create_worktree` は Lead 専用ツールである。`spawn_teammate` は thread 開始前に初期 Task を Claim するため、Lead は Task が pending かつ owner なしのうちに、`task_id` を `spawn_teammate` へ渡すより前に `create_worktree` を呼ぶ必要がある。pending、owner なし、worktree 未設定のタスクを受け取り、名前、パス、ブランチ、Git registry を確認する。checkout の作成後にだけタスクへ紐付ける。Git が失敗を返しても branch や登録済み checkout が残った場合は partial operation を報告し、task は未紐付けのまま、それらを manual recovery 用に保持する。チームメイトが使うのはタスクツールとファイルツールである。
 
 Claim 時に、解決済みのディレクトリを `teammate_assignments` へ保存する。チームメイトの `bash`、`read_file`、`write_file`、`edit_file`、`glob` wrapper は assignment からディレクトリを読む。worktree のないタスクは `WORKDIR` に解決されるが、Task を Claim していないチームメイトはこれらの workspace tool を使えない：
 

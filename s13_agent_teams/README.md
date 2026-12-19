@@ -78,7 +78,7 @@ I suggest three parallel areas:
 I will start the teammates after you confirm.
 ```
 
-After the user says "Go ahead," Lead can call `spawn_teammate`. Lead creates the Task first and passes its initial `task_id` to the teammate. The user states the goal, Lead designs the team, and the user confirms the execution boundary.
+After the user says "Go ahead," Lead can call `spawn_teammate`. Lead creates the Task first, calls `create_worktree` while it is still pending and unowned when a separate working directory is needed, and then passes its initial `task_id` to `spawn_teammate`. The user states the goal, Lead designs the team, and the user confirms the execution boundary.
 
 ### 2. Every teammate owns an independent loop
 
@@ -278,7 +278,7 @@ Lead can create and bind a worktree when separate directories will help:
 create_worktree(name="auth-refactor", task_id="task_1a2b3c4d")
 ```
 
-`create_worktree` is a Lead-only tool. It accepts a pending, unowned, unbound task, validates the name, path, branch, and Git registry, creates the checkout, then writes the task binding. If Git reports failure after leaving a branch or registered checkout, the runtime reports a partial operation, leaves the task unbound, and preserves those artifacts for manual recovery. Teammates only see task and file tools.
+`create_worktree` is a Lead-only tool. Because `spawn_teammate` claims the initial Task before starting the thread, Lead must call `create_worktree` while the Task is still pending and unowned, before passing `task_id` to `spawn_teammate`. It accepts a pending, unowned, unbound task, validates the name, path, branch, and Git registry, creates the checkout, then writes the task binding. If Git reports failure after leaving a branch or registered checkout, the runtime reports a partial operation, leaves the task unbound, and preserves those artifacts for manual recovery. Teammates only see task and file tools.
 
 Claiming the task stores its resolved directory in `teammate_assignments`; that teammate's `bash`, `read_file`, `write_file`, `edit_file`, and `glob` wrappers read the directory from the assignment. A task with no worktree resolves to `WORKDIR`; a teammate without a claimed Task cannot use those workspace tools:
 

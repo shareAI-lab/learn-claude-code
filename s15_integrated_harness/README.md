@@ -183,7 +183,7 @@ The task-scoped worktree behavior inherited from s13 manages working directories
 - a pending, unowned task may remain in the main workspace or be bound by `create_worktree(name, task_id)` to a separate branch and directory
 - creation prevalidates the task, name, path, branch, and Git registry; a failed Git command is reconciled against the registry and branch state, and any partial checkout remains unbound and preserved for manual recovery
 - an idle teammate atomically claims one ready task; the assignment records both `task_id` and its effective `cwd`
-- Lead can also pass a ready `task_id` to `spawn_teammate`; the thread starts only after the claim succeeds
+- Lead can also pass a ready `task_id` to `spawn_teammate`; the thread starts only after the claim succeeds, so any task-bound worktree must be created with `create_worktree` while the task is still pending and unowned, before passing `task_id` to `spawn_teammate`
 - all teammate file tools use that `cwd`; only the owning teammate can complete the task, and the assignment stays selected until that model turn ends
 - removal stays in the host-side `remove_worktree()` helper. The model cannot call it. The user or host first checks task ownership, assignment leases, background work, and Git state; destructive removal requires separate user confirmation
 

@@ -183,7 +183,7 @@ cron 调度器独立 daemon thread 每秒检查一次。durable 的一次性任�
 - pending 且未被认领的 task 可以留在主工作区，也可以通过 `create_worktree(name, task_id)` 绑定独立分支和目录
 - 创建前会校验 task、名称、路径、分支和 Git registry；Git 命令失败后还会核对 registry 和分支状态，任何部分创建的 checkout 都保持未绑定并保留供人工恢复
 - idle 队友以原子操作认领一个就绪 task，assignment 同时记录 `task_id` 和有效 `cwd`
-- Lead 也可以把 ready `task_id` 直接传给 `spawn_teammate`，认领成功后才启动线程
+- Lead 也可以把 ready `task_id` 直接传给 `spawn_teammate`，认领成功后才启动线程；因此任务绑定的 worktree 必须在任务仍为 pending 且未被认领时、把 `task_id` 传给 `spawn_teammate` 之前先通过 `create_worktree` 创建
 - 队友所有文件工具都使用该 `cwd`；只有 task owner 能完成任务，assignment 会保留到当前模型轮次结束
 - 移除保留在宿主侧的 `remove_worktree()` 函数中，模型不能调用。用户或宿主先检查任务所有权、assignment lease、后台工作和 Git 状态；破坏性移除需要另行取得用户确认
 
