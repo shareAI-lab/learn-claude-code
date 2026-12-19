@@ -77,7 +77,7 @@ s11 的后台任务和 s12 的定时任务没有被带入本章。它们不参�
 你确认后我再启动队友。
 ```
 
-用户回复“开始吧”后，Lead 才能调用 `spawn_teammate`。Lead 会先创建任务，再把初始 `task_id` 传给队友。用户给出目标，Lead 设计团队，用户确认执行边界。
+用户回复“开始吧”后，Lead 才能调用 `spawn_teammate`。Lead 会先创建任务，需要独立工作目录时在任务仍为 pending 且无人认领时先调用 `create_worktree`，再把初始 `task_id` 传给 `spawn_teammate`。用户给出目标，Lead 设计团队，用户确认执行边界。
 
 ### 2. 每个队友拥有独立循环
 
@@ -276,7 +276,7 @@ class Task:
 create_worktree(name="auth-refactor", task_id="task_1a2b3c4d")
 ```
 
-`create_worktree` 只提供给 Lead。它要求任务处于 pending、无人认领且尚未绑定，随后检查名称、路径、分支和 Git 注册信息，创建 checkout，最后才写入任务绑定。如果 Git 报告失败却已经留下分支或已注册的 checkout，运行时会报告 partial operation，让任务保持未绑定，并保留这些内容供人工恢复。队友只使用任务工具和文件工具。
+`create_worktree` 只提供给 Lead。由于 `spawn_teammate` 会在线程启动前认领初始任务，Lead 必须在任务仍为 pending 且无人认领时、把 `task_id` 传给 `spawn_teammate` 之前先调用 `create_worktree`。它要求任务处于 pending、无人认领且尚未绑定，随后检查名称、路径、分支和 Git 注册信息，创建 checkout，最后才写入任务绑定。如果 Git 报告失败却已经留下分支或已注册的 checkout，运行时会报告 partial operation，让任务保持未绑定，并保留这些内容供人工恢复。队友只使用任务工具和文件工具。
 
 认领任务时，运行时会把解析后的目录写入 `teammate_assignments`。该队友的 `bash`、`read_file`、`write_file`、`edit_file` 和 `glob` 都从 assignment 读取目录。没有绑定 worktree 的任务解析到 `WORKDIR`；没有认领任务的队友不能使用这些工作区工具：
 

@@ -2181,6 +2181,84 @@ class AgentTeamsRuntimeTests(unittest.TestCase):
             self.assertTrue(worktree.exists())
             self.assertEqual(lesson.load_task(task.id).status, "in_progress")
 
+    def test_team_prompt_orders_create_worktree_before_spawn_teammate(self):
+        for lesson_path in RUNTIME_LESSONS:
+            with self.subTest(lesson=lesson_path.parent.name):
+                with tempfile.TemporaryDirectory() as tmp:
+                    lesson = load_lesson(Path(tmp), lesson_path)
+                    teams_prompt = lesson.PROMPT_SECTIONS["teams"]
+                    system_prompt = (
+                        lesson.assemble_system_prompt({})
+                        if hasattr(lesson, "assemble_system_prompt")
+                        else lesson.SYSTEM
+                    )
+                    self.assertIn(teams_prompt, system_prompt)
+                    self.assertIn("After confirmation", teams_prompt)
+
+                    delegation = teams_prompt.split("After confirmation", 1)[1]
+                    self.assertIn("create_worktree", delegation)
+                    self.assertIn("pending and unowned", delegation)
+                    self.assertIn("spawn_teammate", delegation)
+                    self.assertLess(
+                        delegation.index("create_worktree"),
+                        delegation.index("spawn_teammate"),
+                    )
+
+    def test_create_worktree_must_precede_spawn_teammate_task_claim(self):
+        for lesson_path in RUNTIME_LESSONS:
+            with self.subTest(lesson=lesson_path.parent.name):
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp).resolve()
+                    init_git_repo(root)
+                    lesson = load_lesson(root, lesson_path)
+
+                    spawn_first_task = lesson.create_task("Refactor auth")
+                    with patch.object(
+                        lesson.threading.Thread, "start", lambda _thread: None
+                    ):
+                        spawned = lesson.run_spawn_teammate(
+                            "alice",
+                            "developer",
+                            "Refactor auth.",
+                            spawn_first_task.id,
+                        )
+                    self.assertIn(spawn_first_task.id, spawned)
+                    rejected = lesson.run_create_worktree(
+                        "auth", spawn_first_task.id
+                    )
+                    self.assertEqual(
+                        rejected,
+                        f"Error: Task {spawn_first_task.id} must be pending and unowned",
+                    )
+                    self.assertIsNone(
+                        lesson.load_task(spawn_first_task.id).worktree
+                    )
+                    self.assertEqual(lesson.assignment_cwd("alice"), root)
+
+                    worktree_first_task = lesson.create_task("Refactor login")
+                    created = lesson.run_create_worktree(
+                        "login", worktree_first_task.id
+                    )
+                    self.assertIn("Worktree 'login' created", created)
+                    with patch.object(
+                        lesson.threading.Thread, "start", lambda _thread: None
+                    ):
+                        spawned_bound = lesson.run_spawn_teammate(
+                            "bob",
+                            "developer",
+                            "Refactor login.",
+                            worktree_first_task.id,
+                        )
+                    self.assertIn(worktree_first_task.id, spawned_bound)
+                    self.assertEqual(
+                        lesson.load_task(worktree_first_task.id).worktree,
+                        "login",
+                    )
+                    self.assertEqual(
+                        lesson.assignment_cwd("bob"),
+                        lesson.WORKTREES_DIR / "login",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
