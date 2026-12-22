@@ -326,8 +326,15 @@ def list_tasks() -> list[Task]:
             return []
         if not TASKS_ROOT.is_relative_to(WORKDIR.resolve()):
             raise ValueError("Tasks directory escapes workspace")
-        return [load_task(path.stem)
-                for path in sorted(TASKS_DIR.glob("task_*.json"))]
+        tasks = []
+        for path in sorted(TASKS_DIR.glob("task_*.json")):
+            try:
+                tasks.append(load_task(path.stem))
+            except (TypeError, ValueError, OSError) as error:
+                # One stray or corrupted file must not take down the whole
+                # board (same policy as s12's saved-cron-job loading).
+                print(f"  [task] skipped invalid saved task: {error}")
+        return tasks
 
 
 def get_task_json(task_id: str) -> str:
