@@ -2413,14 +2413,16 @@ cron_lock = threading.RLock()
 _last_fired: dict[str, str] = {}
 
 
-def _cron_field_matches(field: str, value: int) -> bool:
+def _cron_field_matches(field: str, value: int, minimum: int = 0) -> bool:
     if field == "*":
         return True
     if field.startswith("*/"):
         step = int(field[2:])
-        return step > 0 and value % step == 0
+        # A step starts at the field's own lower bound: day-of-month and month
+        # begin at 1, so */2 means 1,3,5,... not 2,4,6,...
+        return step > 0 and (value - minimum) % step == 0
     if "," in field:
-        return any(_cron_field_matches(part.strip(), value)
+        return any(_cron_field_matches(part.strip(), value, minimum)
                    for part in field.split(","))
     if "-" in field:
         lo, hi = field.split("-", 1)
@@ -2434,11 +2436,11 @@ def cron_matches(cron_expr: str, dt: datetime) -> bool:
         return False
     minute, hour, dom, month, dow = fields
     dow_val = (dt.weekday() + 1) % 7
-    m = _cron_field_matches(minute, dt.minute)
-    h = _cron_field_matches(hour, dt.hour)
-    dom_ok = _cron_field_matches(dom, dt.day)
-    month_ok = _cron_field_matches(month, dt.month)
-    dow_ok = _cron_field_matches(dow, dow_val)
+    m = _cron_field_matches(minute, dt.minute, 0)
+    h = _cron_field_matches(hour, dt.hour, 0)
+    dom_ok = _cron_field_matches(dom, dt.day, 1)
+    month_ok = _cron_field_matches(month, dt.month, 1)
+    dow_ok = _cron_field_matches(dow, dow_val, 0)
     if not (m and h and month_ok):
         return False
     if dom == "*" and dow == "*":
