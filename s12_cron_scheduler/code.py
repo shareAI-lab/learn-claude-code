@@ -282,13 +282,15 @@ cron_queue: list[CronJob] = []
 cron_lock = threading.RLock()
 
 
-def _cron_field_matches(field: str, value: int) -> bool:
+def _cron_field_matches(field: str, value: int, minimum: int = 0) -> bool:
     if field == "*":
         return True
     if field.startswith("*/"):
-        return value % int(field[2:]) == 0
+        # A step starts at the field's own lower bound: day-of-month and month
+        # begin at 1, so */2 means 1,3,5,... not 2,4,6,...
+        return (value - minimum) % int(field[2:]) == 0
     if "," in field:
-        return any(_cron_field_matches(part.strip(), value)
+        return any(_cron_field_matches(part.strip(), value, minimum)
                    for part in field.split(","))
     if "-" in field:
         start, end = field.split("-", 1)
@@ -304,14 +306,14 @@ def cron_matches(cron_expr: str, moment: datetime) -> bool:
     minute, hour, day, month, weekday = fields
     cron_weekday = (moment.weekday() + 1) % 7
     if not (
-        _cron_field_matches(minute, moment.minute)
-        and _cron_field_matches(hour, moment.hour)
-        and _cron_field_matches(month, moment.month)
+        _cron_field_matches(minute, moment.minute, 0)
+        and _cron_field_matches(hour, moment.hour, 0)
+        and _cron_field_matches(month, moment.month, 1)
     ):
         return False
 
-    day_matches = _cron_field_matches(day, moment.day)
-    weekday_matches = _cron_field_matches(weekday, cron_weekday)
+    day_matches = _cron_field_matches(day, moment.day, 1)
+    weekday_matches = _cron_field_matches(weekday, cron_weekday, 0)
     if day == "*" and weekday == "*":
         return True
     if day == "*":
