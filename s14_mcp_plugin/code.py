@@ -294,6 +294,12 @@ def connect_mcp(name: str) -> str:
         return f"Unknown server '{name}'. Available: {', '.join(MOCK_SERVERS)}"
     server = factory()
     mcp_clients[name] = server
+    try:
+        assemble_tool_pool()      # reject tools the pool cannot host, before committing
+    except Exception as error:
+        del mcp_clients[name]
+        print(f"  [mcp] rejected: {name}: {error}")
+        return f"Cannot connect to MCP server '{name}': {error}"
     names = ", ".join(tool["name"] for tool in server.tools)
     print(f"  [mcp] connected: {name} -> {names}")
     return (
@@ -497,14 +503,9 @@ def agent_loop(messages: list):
                 max_tokens=8000,
             )
         except Exception as exc:
-            messages.append({
-                "role": "assistant",
-                "content": [{
-                    "type": "text",
-                    "text": f"[Error] {type(exc).__name__}: {exc}",
-                }],
-            })
-            trigger_hooks("Stop", messages)
+            # Do not fabricate an assistant turn: that poisons the history and
+            # the same error would be replayed to the model next turn.
+            print(f"\n\033[31m[mcp] tool pool unavailable: {type(exc).__name__}: {exc}\033[0m")
             return
 
         messages.append({"role": "assistant", "content": response.content})
