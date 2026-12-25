@@ -2759,6 +2759,12 @@ def connect_mcp(name: str) -> str:
         return f"Unknown server '{name}'. Available: {available}"
     mcp_client = factory()
     mcp_clients[name] = mcp_client
+    try:
+        assemble_tool_pool()
+    except Exception as exc:
+        mcp_clients.pop(name, None)
+        print(f"  [mcp] rejected: {name}: {exc}")
+        return f"Cannot connect to MCP server '{name}': {exc}"
     tool_names = [tool["name"] for tool in mcp_client.tools]
     print(f"  \033[31m[mcp] connected: {name} -> {tool_names}\033[0m")
     return (f"Connected to MCP server '{name}'. "
@@ -3154,7 +3160,6 @@ def call_llm(messages: list, context: dict, tools: list,
 
 def agent_loop(messages: list, context: dict, active_request: str):
     global rounds_since_todo
-    tools, handlers = assemble_tool_pool()
     state = RecoveryState()
     max_tokens = DEFAULT_MAX_TOKENS
 
@@ -3182,9 +3187,9 @@ def agent_loop(messages: list, context: dict, active_request: str):
 
         prepare_context(messages, active_request)
         context = update_context(context, messages)
-        tools, handlers = assemble_tool_pool()
 
         try:
+            tools, handlers = assemble_tool_pool()
             response = call_llm(messages, context, tools, state, max_tokens)
         except Exception as e:
             if is_prompt_too_long_error(e) and not state.has_attempted_reactive_compact:
