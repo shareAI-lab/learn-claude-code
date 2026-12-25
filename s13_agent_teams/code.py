@@ -1710,6 +1710,8 @@ def trigger_hooks(event: str, *args, skip_permission: bool = False):
 def check_permission(block, prompt_user: bool = True) -> str | None:
     if block.name == "bash":
         command = block.input.get("command", "")
+        if not isinstance(command, str):
+            return "Permission denied: shell command must be a string"
         for pattern in DENY_LIST:
             if pattern in command:
                 return f"Permission denied by deny list: {pattern}"
@@ -1724,6 +1726,8 @@ def check_permission(block, prompt_user: bool = True) -> str | None:
 
     if block.name in {"read_file", "write_file", "edit_file"}:
         raw_path = block.input.get("path", "")
+        if not isinstance(raw_path, str):
+            return "Permission denied: path must be a string"
         if not (WORKDIR / raw_path).resolve().is_relative_to(WORKDIR.resolve()):
             if not prompt_user:
                 return "Permission required: path is outside the workspace."
