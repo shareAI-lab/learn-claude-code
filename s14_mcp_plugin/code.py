@@ -403,6 +403,8 @@ def trigger_hooks(event: str, *args):
 def permission_hook(block):
     if block.name == "bash":
         command = block.input.get("command", "")
+        if not isinstance(command, str):
+            return "Permission denied: shell command must be a string"
         for pattern in DENY_LIST:
             if pattern in command:
                 return f"Permission denied by deny list: {pattern}"
@@ -415,6 +417,8 @@ def permission_hook(block):
 
     if block.name in {"read_file", "write_file", "edit_file"}:
         raw_path = block.input.get("path", "")
+        if not isinstance(raw_path, str):
+            return "Permission denied: path must be a string"
         if not (WORKDIR / raw_path).resolve().is_relative_to(WORKDIR.resolve()):
             print(f"\n[permission] {block.name}({block.input})")
             if input("Allow? [y/N] ").strip().lower() not in {"y", "yes"}:

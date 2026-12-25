@@ -163,6 +163,8 @@ def permission_hook(block):
     """PreToolUse: s03 check_permission() logic moved here."""
     if block.name == "bash":
         command = block.input.get("command", "")
+        if not isinstance(command, str):
+            return "Permission denied: shell command must be a string"
         for pattern in DENY_LIST:
             if pattern in command:
                 print(f"\n\033[31m[blocked] '{pattern}'\033[0m")
@@ -177,6 +179,8 @@ def permission_hook(block):
                 return "Permission denied by user"
     if block.name in ("read_file", "write_file", "edit_file"):
         path = block.input.get("path", "")
+        if not isinstance(path, str):
+            return "Permission denied: path must be a string"
         if not (WORKDIR / path).resolve().is_relative_to(WORKDIR):
             print(f"\n\033[33m[permission] Access outside workspace\033[0m")
             print(f"   Tool: {block.name}({block.input})")
