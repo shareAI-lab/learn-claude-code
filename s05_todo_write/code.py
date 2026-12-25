@@ -143,10 +143,11 @@ class TodoManager:
             if not isinstance(todo, dict):
                 raise ValueError(f"todos[{index}] must be an object")
 
-            content = str(todo.get("content", "")).strip()
-            status = str(todo.get("status", "pending")).lower()
-            if not content:
+            content = todo.get("content")
+            if not isinstance(content, str) or not content.strip():
                 raise ValueError(f"todos[{index}] requires content")
+            content = content.strip()
+            status = str(todo.get("status", "pending")).lower()
             if status not in ("pending", "in_progress", "completed"):
                 raise ValueError(f"todos[{index}] has invalid status '{status}'")
             if status == "in_progress":
