@@ -176,9 +176,10 @@ def rebuild_memory_index() -> None:
             continue
         try:
             path = memory_path(path.name)
-        except ValueError:
+            raw = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError, ValueError):
             continue
-        metadata, body = parse_frontmatter(path.read_text(encoding="utf-8"))
+        metadata, body = parse_frontmatter(raw)
         name = " ".join(str(metadata.get("name") or path.stem).split())
         first_line = next((line for line in body.splitlines() if line.strip()), "")
         description = " ".join(
@@ -192,16 +193,16 @@ def rebuild_memory_index() -> None:
 def read_memory_index() -> str:
     try:
         path = memory_path(MEMORY_INDEX.name, allow_index=True)
-    except ValueError:
+        return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+    except (OSError, UnicodeDecodeError, ValueError):
         return ""
-    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
 
 def read_memory_file(filename: str) -> str | None:
     try:
         path = memory_path(filename)
-    except ValueError:
+        return path.read_text(encoding="utf-8") if path.is_file() else None
+    except (OSError, UnicodeDecodeError, ValueError):
         return None
-    return path.read_text(encoding="utf-8") if path.is_file() else None
 
 def list_memory_files() -> list[dict]:
     records = []
@@ -212,9 +213,10 @@ def list_memory_files() -> list[dict]:
             continue
         try:
             path = memory_path(path.name)
-        except ValueError:
+            raw = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError, ValueError):
             continue
-        metadata, body = parse_frontmatter(path.read_text(encoding="utf-8"))
+        metadata, body = parse_frontmatter(raw)
         records.append({
             "filename": path.name,
             "name": str(metadata.get("name") or path.stem),
@@ -502,13 +504,14 @@ def consolidate_memories() -> int:
             )
             for record in records
         }
+        written = []
         try:
-            for path in MEMORY_DIR.glob("*.md"):
-                if path.name != MEMORY_INDEX.name:
-                    try:
-                        memory_path(path.name).unlink()
-                    except ValueError:
-                        continue
+            # Replace only the readable records; leave unreadable files alone.
+            for filename in snapshot:
+                try:
+                    memory_path(filename).unlink()
+                except ValueError:
+                    continue
             for record in consolidated:
                 path = memory_path(f"{memory_slug(record['name'])}.md")
                 path.write_text(
@@ -520,14 +523,14 @@ def consolidate_memories() -> int:
                     ),
                     encoding="utf-8",
                 )
+                written.append(path)
             rebuild_memory_index()
         except Exception:
-            for path in MEMORY_DIR.glob("*.md"):
-                if path.name != MEMORY_INDEX.name:
-                    try:
-                        memory_path(path.name).unlink()
-                    except ValueError:
-                        continue
+            for path in written:
+                try:
+                    path.unlink()
+                except OSError:
+                    pass
             for filename, content in snapshot.items():
                 memory_path(filename).write_text(content, encoding="utf-8")
             rebuild_memory_index()
