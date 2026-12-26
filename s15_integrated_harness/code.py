@@ -2507,14 +2507,36 @@ def load_durable_jobs():
     if not DURABLE_PATH.exists():
         return
     try:
-        for item in json.loads(DURABLE_PATH.read_text(encoding="utf-8")):
-            job = CronJob(**item)
-            if not validate_cron(job.cron):
-                scheduled_jobs[job.id] = job
-                if job.pending_delivery:
-                    cron_queue.append(job)
-    except Exception:
-        pass
+        payload = json.loads(DURABLE_PATH.read_text(encoding="utf-8"))
+        if not isinstance(payload, list):
+            raise ValueError("expected a JSON list")
+    except (OSError, json.JSONDecodeError, ValueError) as error:
+        print(f"  [cron] could not load {DURABLE_PATH.name}: {error}")
+        return
+
+    loaded = 0
+    with cron_lock:
+        for item in payload:
+            try:
+                if not isinstance(item, dict):
+                    raise ValueError("expected a JSON object")
+                job = CronJob(**item)
+                error = validate_cron(job.cron)
+                if error:
+                    raise ValueError(error)
+                if not isinstance(job.id, str) or not job.id.startswith("cron_"):
+                    raise ValueError("invalid job ID")
+                if not isinstance(job.prompt, str) or not job.prompt.strip():
+                    raise ValueError("prompt cannot be empty")
+            except (AttributeError, TypeError, ValueError) as error:
+                print(f"  [cron] skipped invalid saved job: {error}")
+                continue
+            scheduled_jobs[job.id] = job
+            if job.pending_delivery:
+                cron_queue.append(job)
+            loaded += 1
+    if loaded:
+        print(f"  [cron] loaded {loaded} durable job(s)")
 
 
 def schedule_job(cron: str, prompt: str,
