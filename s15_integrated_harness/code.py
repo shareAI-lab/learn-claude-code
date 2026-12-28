@@ -2517,16 +2517,24 @@ def load_durable_jobs():
         pass
 
 
+def new_cron_id() -> str:
+    for _ in range(100):
+        job_id = f"cron_{random.randint(0, 999999):06d}"
+        if job_id not in scheduled_jobs:
+            return job_id
+    raise RuntimeError("Could not allocate a cron job ID")
+
+
 def schedule_job(cron: str, prompt: str,
                  recurring: bool = True, durable: bool = True) -> CronJob | str:
     err = validate_cron(cron)
     if err:
         return err
-    job = CronJob(
-        id=f"cron_{random.randint(0, 999999):06d}",
-        cron=cron, prompt=prompt,
-        recurring=recurring, durable=durable)
     with cron_lock:
+        job = CronJob(
+            id=new_cron_id(),
+            cron=cron, prompt=prompt,
+            recurring=recurring, durable=durable)
         scheduled_jobs[job.id] = job
         if durable:
             save_durable_jobs()
