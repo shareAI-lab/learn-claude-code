@@ -2582,16 +2582,33 @@ def consume_cron_queue() -> list[CronJob]:
 
 
 def acknowledge_cron_jobs(jobs: list[CronJob]):
-    """Remove one-shot jobs after a model call accepts their prompts."""
+    """Remove one-shot jobs after a model call accepts their prompts.
+
+    If persistence fails, restore the in-memory jobs and re-queue them so the
+    delivery stays at-least-once instead of vanishing from this session.
+    """
+    removed: list[CronJob] = []
     durable_changed = False
     with cron_lock:
+        before = dict(scheduled_jobs)
         for job in jobs:
             current = scheduled_jobs.get(job.id)
             if current and not current.recurring and current.pending_delivery:
-                scheduled_jobs.pop(job.id, None)
+                removed.append(current)
+                scheduled_jobs.pop(current.id, None)
                 durable_changed = durable_changed or current.durable
         if durable_changed:
-            save_durable_jobs()
+            try:
+                save_durable_jobs()
+            except Exception:
+                scheduled_jobs.clear()
+                scheduled_jobs.update(before)
+                queued_ids = {queued.id for queued in cron_queue}
+                for current in removed:
+                    if current.id not in queued_ids:
+                        cron_queue.append(current)
+                        queued_ids.add(current.id)
+                raise
 
 
 def restore_cron_jobs(jobs: list[CronJob]):
@@ -3197,7 +3214,10 @@ def agent_loop(messages: list, context: dict, active_request: str):
             release_completed_assignment("agent")
             return
 
-        acknowledge_cron_jobs(unacknowledged_cron_jobs)
+        try:
+            acknowledge_cron_jobs(unacknowledged_cron_jobs)
+        except Exception as e:
+            print(f"  \033[31m[cron] acknowledgement failed: {e}\033[0m")
         unacknowledged_cron_jobs.clear()
 
         if response.stop_reason == "max_tokens":
