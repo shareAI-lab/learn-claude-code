@@ -868,9 +868,18 @@ class MessageBus:
         inbox = self._path(agent)
         if not inbox.exists():
             return []
-        msgs = [json.loads(line) for line in inbox.read_text(encoding="utf-8").splitlines()
-                if line.strip()]
-        inbox.unlink()
+        try:
+            msgs = [
+                json.loads(line)
+                for line in inbox.read_text(
+                    encoding="utf-8", errors="replace"
+                ).splitlines()
+                if line.strip()
+            ]
+        finally:
+            # A malformed mailbox must not poison every later read: consume it
+            # even if the payload cannot be parsed.
+            inbox.unlink(missing_ok=True)
         return msgs
 
     def send(self, from_agent: str, to_agent: str, content: str,
