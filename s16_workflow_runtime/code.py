@@ -339,7 +339,13 @@ class WorkflowJournal:
         if resume:
             if not self.path.exists():
                 raise WorkflowInputError(f"resume journal not found for {run_id}")
-            for line_number, line in enumerate(self.path.read_text(encoding="utf-8").splitlines(), start=1):
+            try:
+                journal_text = self.path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                raise WorkflowInputError(
+                    f"cannot read resume journal for {run_id}: {exc}"
+                ) from exc
+            for line_number, line in enumerate(journal_text.splitlines(), start=1):
                 try:
                     rec = json.loads(line)
                     if (
@@ -640,7 +646,7 @@ def _read_snapshot(run_id):
         raise WorkflowInputError(f"resume snapshot not found for {run_id}")
     try:
         snapshot = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise WorkflowInputError(f"invalid resume snapshot for {run_id}") from exc
     if not isinstance(snapshot, dict):
         raise WorkflowInputError(f"invalid resume snapshot for {run_id}")
@@ -653,7 +659,12 @@ def _save_last_run(run_id):
 
 def _read_last_run():
     p = STORE / "last_run.txt"
-    return p.read_text(encoding="utf-8").strip() if p.exists() else None
+    if not p.exists():
+        return None
+    try:
+        return p.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
 
 
 # -- Sample Workflow --
