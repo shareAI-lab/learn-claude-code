@@ -464,12 +464,18 @@ class GoalController:
             events=list(events),
         )
         for event in reversed(events):
-            if event.get("type") != "goal_status":
+            if not isinstance(event, dict) or event.get("type") != "goal_status":
                 continue
+            condition = event.get("condition")
+            if isinstance(condition, str):
+                condition = condition.strip()
+            else:
+                condition = ""
             controller.last_status = dict(event)
-            if event.get("active"):
+            controller.last_status["condition"] = condition
+            if event.get("active") and condition:
                 controller.active = GoalState(
-                    condition=str(event["condition"]),
+                    condition=condition,
                     iterations=0,
                     set_at=time.time(),
                     tokens_at_start=0,
