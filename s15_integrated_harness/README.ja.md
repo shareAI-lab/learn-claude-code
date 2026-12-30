@@ -114,7 +114,7 @@ if blocked:
 
 これにより permission、logging、audit が同じ hook point に接続できる。Lead、one-shot subagent、teammate の tool はすべて先に `PreToolUse` を通り、許可された call は handler 実行後に `PostToolUse` を通る。
 
-permission 判定では、MCP server 自身の description を authorization の根拠にしない。host が既知の read-only call の exact allowlist を持ち、それ以外の MCP tool は user に確認する。file tool が `WORKDIR` の外へ出る場合は拒否し、すべての bash command は実行前に確認する。interactive approval を開けるのは foreground user turn だけで、asynchronous turn は main CLI と stdin を奪い合わず fail closed する。
+permission 判定では、MCP server 自身の description を authorization の根拠にしない。host が既知の read-only call の exact allowlist を持ち、それ以外の MCP tool は user に確認する。file tool が `WORKDIR` の外へ出る場合は拒否し、Lead の bash command は実行前に確認する。interactive approval を開けるのは foreground user turn だけで、asynchronous Lead turn は main CLI と stdin を奪い合わず fail closed する。teammate tool は plan gate に加え、同じ deny list と workspace 境界を非対話的に適用するため、承認済みの teammate は確認なしで bash を実行できる。
 
 ### Plan と Task
 
