@@ -202,10 +202,18 @@ def _fill_schema(schema, seed):
     """Deterministic generic filler used for schemas the mock doesn't special-case."""
     t = schema.get("type")
     if t == "object":
-        keys = schema.get("required") or list(schema.get("properties", {}))
-        return {k: _fill_schema(schema["properties"][k], f"{seed}/{k}") for k in keys}
+        props = schema.get("properties")
+        if not isinstance(props, dict):
+            props = {}
+        keys = schema.get("required")
+        if not isinstance(keys, list):
+            keys = list(props)
+        # JSON Schema allows required keys without a matching properties entry.
+        return {k: _fill_schema(props.get(k) or {}, f"{seed}/{k}") for k in keys}
     if t == "array":
-        return [_fill_schema(schema["items"], f"{seed}/0")]
+        items = schema.get("items")
+        # items is optional in JSON Schema; without it, an empty array is valid.
+        return [_fill_schema(items, f"{seed}/0")] if isinstance(items, dict) else []
     if t == "boolean":
         return _stable_hash(seed) % 4 != 0
     if t in ("number", "integer"):
