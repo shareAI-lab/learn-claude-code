@@ -1311,7 +1311,14 @@ def _run_teammate_tool(name: str, block, handlers: dict) -> str:
     if (block.name in {"bash", "write_file", "edit_file"}
             and gate not in {"not_required", "approved"}):
         return f"Blocked: plan status is {gate}."
-    blocked = trigger_hooks("PreToolUse", block)
+    # Teammates run off the main thread, so they cannot compete for stdin.
+    # Enforce the deny list and workspace bounds non-interactively (same as
+    # s13's check_permission(prompt_user=False)) and let the other PreToolUse
+    # hooks run; interactive confirmation stays reserved for foreground turns.
+    blocked = check_permission(block, prompt_user=False)
+    if blocked is not None:
+        return str(blocked)
+    blocked = trigger_hooks("PreToolUse", block, skip_permission=True)
     if blocked is not None:
         return str(blocked)
     handler = handlers.get(block.name)
@@ -1796,8 +1803,10 @@ def register_hook(event: str, callback):
     HOOKS[event].append(callback)
 
 
-def trigger_hooks(event: str, *args):
+def trigger_hooks(event: str, *args, skip_permission: bool = False):
     for callback in HOOKS[event]:
+        if skip_permission and callback is permission_hook:
+            continue
         result = callback(*args)
         if result is not None:
             return result
@@ -1808,7 +1817,7 @@ DENY_LIST = ["rm -rf /", "sudo", "shutdown", "reboot", "mkfs", "dd if="]
 mcp_tool_policies: dict[str, str] = {}
 
 
-def permission_hook(block):
+def check_permission(block, prompt_user: bool = True) -> str | None:
     # The permission layer sees the raw tool_use before dispatch. It can deny,
     # ask the user, or allow execution to continue.
     if block.name == "bash":
@@ -1818,6 +1827,8 @@ def permission_hook(block):
         for pattern in DENY_LIST:
             if pattern in command:
                 return f"Permission denied: '{pattern}' is on the deny list"
+        if not prompt_user:
+            return None
         if threading.current_thread() is not threading.main_thread():
             return ("Permission denied: interactive shell approval is unavailable "
                     "during an asynchronous turn")
@@ -1834,7 +1845,7 @@ def permission_hook(block):
             return "Permission denied: path is outside the workspace"
     if (block.name.startswith("mcp__")
             and mcp_tool_policies.get(block.name, "confirm") != "allow"):
-        if threading.current_thread() is not threading.main_thread():
+        if not prompt_user or threading.current_thread() is not threading.main_thread():
             return ("Permission denied: interactive MCP approval is unavailable "
                     "during an asynchronous turn")
         terminal_print(f"\n\033[33m[permission] MCP tool: {block.name}\033[0m")
@@ -1842,6 +1853,10 @@ def permission_hook(block):
         if choice not in ("y", "yes"):
             return "Permission denied by user"
     return None
+
+
+def permission_hook(block):
+    return check_permission(block, prompt_user=True)
 
 
 def log_hook(block):

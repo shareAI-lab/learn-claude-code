@@ -114,7 +114,7 @@ if blocked:
 
 That means permission, logging, and audit logic all attach to the same hook point. Lead tools, one-shot subagent tools, and teammate tools all pass through `PreToolUse`; an allowed call then runs `PostToolUse` after its handler.
 
-The policy does not trust an MCP server's own description as authorization. The host owns a small exact allowlist for known read-only calls; every other MCP tool asks the user. File tools are denied outside `WORKDIR`, and every bash command asks before execution. Only the foreground user turn may open an interactive approval prompt; asynchronous turns fail closed instead of competing with the main CLI for stdin.
+The policy does not trust an MCP server's own description as authorization. The host owns a small exact allowlist for known read-only calls; every other MCP tool asks the user. File tools are denied outside `WORKDIR`, and Lead bash commands ask before execution. Only the foreground user turn may open an interactive approval prompt; asynchronous Lead turns fail closed instead of competing with the main CLI for stdin. Teammate tools use the plan gate plus the same deny list and workspace bounds non-interactively, so an approved teammate can run bash without prompting.
 
 ### Planning and Tasks
 

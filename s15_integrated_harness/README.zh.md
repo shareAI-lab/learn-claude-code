@@ -114,7 +114,7 @@ if blocked:
 
 这样 permission、log、审计都可以挂在同一个 hook 点上。Lead、一次性 subagent 和队友的工具都会先经过 `PreToolUse`；允许执行的调用会在 handler 返回后触发 `PostToolUse`。
 
-权限判断不会把 MCP server 自己写的 description 当成授权依据。宿主维护一组精确的已知只读工具名单，其他 MCP 工具都要询问用户。文件工具越过 `WORKDIR` 会直接拒绝，每条 bash 命令执行前都会询问。只有前台用户轮次可以弹出交互确认；异步轮次直接拒绝需要确认的操作，不和主 CLI 争抢输入。
+权限判断不会把 MCP server 自己写的 description 当成授权依据。宿主维护一组精确的已知只读工具名单，其他 MCP 工具都要询问用户。文件工具越过 `WORKDIR` 会直接拒绝，Lead 的每条 bash 命令执行前都会询问。只有前台用户轮次可以弹出交互确认；异步 Lead 轮次直接拒绝需要确认的操作，不和主 CLI 争抢输入。队友工具则通过计划门加上同样的 deny list 与工作区边界做非交互检查，因此获批的队友可以执行 bash 而无需弹窗。
 
 ### 计划与任务
 
