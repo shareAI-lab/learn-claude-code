@@ -184,11 +184,23 @@ class TaskStore:
 
     def load(self, task_id: str) -> Task:
         data = json.loads(self._path(task_id).read_text(encoding="utf-8"))
-        task = Task(**data)
+        if not isinstance(data, dict):
+            raise ValueError(f"Task file {task_id} must contain a JSON object")
+        try:
+            task = Task(**data)
+        except TypeError as error:
+            raise ValueError(f"Invalid saved task {task_id}: {error}") from error
         if task.id != task_id:
             raise ValueError(f"Task file ID does not match {task_id}")
         if task.status not in ("pending", "in_progress", "completed"):
             raise ValueError(f"Invalid task status: {task.status}")
+        if not isinstance(task.subject, str) or not isinstance(task.description, str):
+            raise ValueError(f"Invalid text fields in task {task_id}")
+        if task.owner is not None and not isinstance(task.owner, str):
+            raise ValueError(f"Invalid owner in task {task_id}")
+        if (not isinstance(task.blockedBy, list)
+                or not all(isinstance(dep, str) for dep in task.blockedBy)):
+            raise ValueError(f"Invalid blockedBy list in task {task_id}")
         return task
 
     def list(self) -> list[Task]:
@@ -228,7 +240,9 @@ def incomplete_dependencies(task: Task) -> list[str]:
         try:
             if load_task(dependency).status != "completed":
                 incomplete.append(dependency)
-        except (FileNotFoundError, ValueError):
+        except (OSError, TypeError, ValueError):
+            # A missing or malformed prerequisite must block the dependent
+            # task, not crash claim_task / complete_task / can_start.
             incomplete.append(dependency)
     return incomplete
 
