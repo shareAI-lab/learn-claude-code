@@ -354,6 +354,8 @@ def _validate_cron_field(field: str, minimum: int, maximum: int) -> str | None:
 
 
 def validate_cron(cron_expr: str) -> str | None:
+    if not isinstance(cron_expr, str):
+        return "Cron expression must be a string"
     fields = cron_expr.strip().split()
     if len(fields) != 5:
         return f"Expected 5 fields, got {len(fields)}"
@@ -436,7 +438,7 @@ def schedule_job(cron: str, prompt: str, recurring: bool = True,
     error = validate_cron(cron)
     if error:
         return error
-    if not prompt.strip():
+    if not isinstance(prompt, str) or not prompt.strip():
         return "Prompt cannot be empty"
 
     with cron_lock:
