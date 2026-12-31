@@ -2483,6 +2483,8 @@ def _validate_cron_field(field: str, lo: int, hi: int) -> str | None:
 
 
 def validate_cron(cron_expr: str) -> str | None:
+    if not isinstance(cron_expr, str):
+        return "Cron expression must be a string"
     fields = cron_expr.strip().split()
     if len(fields) != 5:
         return f"Expected 5 fields, got {len(fields)}"
@@ -2522,6 +2524,8 @@ def schedule_job(cron: str, prompt: str,
     err = validate_cron(cron)
     if err:
         return err
+    if not isinstance(prompt, str) or not prompt.strip():
+        return "Prompt cannot be empty"
     job = CronJob(
         id=f"cron_{random.randint(0, 999999):06d}",
         cron=cron, prompt=prompt,
