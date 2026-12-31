@@ -48,8 +48,13 @@ DENY_LIST = [
 ]
 
 def check_deny_list(command: str) -> str | None:
+    if not isinstance(command, str):
+        return "Blocked: shell command must be a string"
+    # Shell keywords are case-insensitive and extra whitespace still runs the
+    # same program, so match against a normalized copy.
+    normalized = " ".join(command.casefold().split())
     for pattern in DENY_LIST:
-        if pattern in command:
+        if pattern in normalized:
             return f"Blocked: '{pattern}' is on the deny list"
     return None
 ```
