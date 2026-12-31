@@ -23,6 +23,7 @@ import fcntl
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import secrets
@@ -381,6 +382,17 @@ class Budget:
     calls raise instead of silently overspending."""
 
     def __init__(self, total=None):
+        if total is not None:
+            valid = (
+                (isinstance(total, int) and not isinstance(total, bool)
+                 and total >= 0)
+                or (isinstance(total, float) and math.isfinite(total)
+                    and total >= 0)
+            )
+            if not valid:
+                raise WorkflowInputError(
+                    "budget must be a non-negative finite number or null"
+                )
         self.total = total
         self._spent = 0
 
