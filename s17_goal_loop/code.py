@@ -194,7 +194,23 @@ def _parse_json_object(text: str) -> dict[str, Any]:
     try:
         value = json.loads(stripped)
     except json.JSONDecodeError as error:
-        raise GoalError("goal evaluator returned invalid JSON") from error
+        # Evaluators sometimes wrap the verdict in prose or a fenced block
+        # with trailing commentary. Recover the first complete JSON object
+        # before falling back to an invalid-JSON error.
+        decoder = json.JSONDecoder()
+        value = None
+        for position, character in enumerate(stripped):
+            if character != "{":
+                continue
+            try:
+                candidate, _ = decoder.raw_decode(stripped[position:])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(candidate, dict):
+                value = candidate
+                break
+        if value is None:
+            raise GoalError("goal evaluator returned invalid JSON") from error
     if not isinstance(value, dict):
         raise GoalError("goal evaluator must return a JSON object")
     if not isinstance(value.get("ok"), bool):
