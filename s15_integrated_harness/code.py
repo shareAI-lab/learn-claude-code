@@ -1233,10 +1233,15 @@ def consume_lead_inbox(route_protocol=True) -> list[dict]:
     msgs = BUS.read_inbox("lead")
     if route_protocol:
         for msg in msgs:
-            meta = msg.get("metadata", {})
+            if not isinstance(msg, dict):
+                continue
+            meta = msg.get("metadata")
+            if not isinstance(meta, dict):
+                continue
             req_id = meta.get("request_id", "")
             msg_type = msg.get("type", "")
-            if req_id and msg_type.endswith("_response"):
+            if (req_id and isinstance(msg_type, str)
+                    and msg_type.endswith("_response")):
                 match_response(msg_type, req_id, meta.get("approve", False),
                                msg.get("from", ""), msg.get("to", ""))
     return msgs
@@ -1245,10 +1250,14 @@ def consume_lead_inbox(route_protocol=True) -> list[dict]:
 def format_team_events(msgs: list[dict]) -> str:
     lines = []
     for msg in msgs:
-        request_id = msg.get("metadata", {}).get("request_id")
+        if not isinstance(msg, dict):
+            continue
+        meta = msg.get("metadata")
+        request_id = meta.get("request_id") if isinstance(meta, dict) else None
         suffix = f" request_id={request_id}" if request_id else ""
         lines.append(
-            f"[{msg['type']}{suffix}] {msg['from']}: {msg['content']}"
+            f"[{msg.get('type', 'message')}{suffix}] "
+            f"{msg.get('from', 'unknown')}: {msg.get('content', '')}"
         )
     return "[Team events]\n" + "\n".join(lines)
 
