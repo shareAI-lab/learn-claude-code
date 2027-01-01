@@ -164,7 +164,13 @@ def _task_depends_on(task_id: str, target_id: str) -> bool:
         if current in visited:
             continue
         visited.add(current)
-        pending.extend(load_task(current).blockedBy)
+        try:
+            dependencies = load_task(current).blockedBy
+        except (OSError, TypeError, ValueError) as error:
+            raise ValueError(
+                f"Cannot verify dependency chain through {current}: {error}"
+            ) from error
+        pending.extend(dependencies)
     return False
 
 

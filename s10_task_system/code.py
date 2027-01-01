@@ -141,7 +141,13 @@ class TaskStore:
             if current in visited:
                 continue
             visited.add(current)
-            pending.extend(self.load(current).blockedBy)
+            try:
+                dependencies = self.load(current).blockedBy
+            except (OSError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"Cannot verify dependency chain through {current}: {error}"
+                ) from error
+            pending.extend(dependencies)
         return False
 
     def update_dependencies(self, task_id: str,
