@@ -1057,9 +1057,15 @@ def _run_teammate_tool(name: str, block, handlers: dict) -> str:
     return output
 
 
+def _message_metadata(msg: dict) -> dict:
+    """Return a dict even when a mailbox record carries JSON null metadata."""
+    metadata = msg.get("metadata") if isinstance(msg, dict) else None
+    return metadata if isinstance(metadata, dict) else {}
+
+
 def apply_plan_response(name: str, msg: dict) -> tuple[bool, str]:
     """Apply only the Lead response for this teammate's current plan."""
-    metadata = msg.get("metadata", {})
+    metadata = _message_metadata(msg)
     request_id = metadata.get("request_id", "")
     work_version, task_id = current_work_identity(name)
     with team_lock:
@@ -1090,7 +1096,7 @@ def apply_plan_response(name: str, msg: dict) -> tuple[bool, str]:
 
 def apply_shutdown_request(name: str, msg: dict) -> tuple[bool, str]:
     """Accept only a pending shutdown request sent by Lead to this teammate."""
-    request_id = msg.get("metadata", {}).get("request_id", "")
+    request_id = _message_metadata(msg).get("request_id", "")
     with team_lock:
         state = pending_requests.get(request_id)
         valid = (
