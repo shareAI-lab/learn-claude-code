@@ -20,6 +20,7 @@ Need: pip install anthropic python-dotenv pyyaml + .env with ANTHROPIC_API_KEY
 
 import ast
 import atexit
+import hashlib
 import importlib.util
 import json
 import os
@@ -2057,6 +2058,18 @@ def save_output(tool_use_id: str, output: str) -> Path:
     TOOL_RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     safe_id = re.sub(r"[^A-Za-z0-9._-]", "_", str(tool_use_id))[:120] or "unknown"
     path = TOOL_RESULTS_DIR / f"{safe_id}.txt"
+    try:
+        existing = path.read_text(encoding="utf-8") if path.exists() else None
+    except (OSError, UnicodeDecodeError):
+        existing = None
+    if existing is not None and existing != output:
+        # Distinct tool_use_ids can sanitize/truncate to the same stem.
+        # Disambiguate by content hash so an earlier archived result is
+        # never overwritten by a later one with the same filename.
+        digest = hashlib.sha256(
+            f"{tool_use_id}\0{output}".encode("utf-8")
+        ).hexdigest()[:12]
+        path = TOOL_RESULTS_DIR / f"{safe_id}-{digest}.txt"
     path.write_text(output, encoding="utf-8")
     return path
 
