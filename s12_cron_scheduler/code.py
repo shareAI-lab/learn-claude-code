@@ -405,14 +405,20 @@ def load_durable_jobs():
         for item in payload:
             try:
                 job = CronJob(**item)
+                if not isinstance(job.id, str) or not job.id.startswith("cron_"):
+                    raise ValueError("invalid job ID")
+                if not isinstance(job.cron, str):
+                    raise ValueError("cron expression must be a string")
                 error = validate_cron(job.cron)
                 if error:
                     raise ValueError(error)
-                if not job.id.startswith("cron_"):
-                    raise ValueError("invalid job ID")
-                if not job.prompt.strip():
+                if not isinstance(job.prompt, str) or not job.prompt.strip():
                     raise ValueError("prompt cannot be empty")
-            except (TypeError, ValueError) as error:
+                if not isinstance(job.recurring, bool) or not isinstance(
+                    job.durable, bool
+                ) or not isinstance(job.pending_delivery, bool):
+                    raise ValueError("boolean job fields must be booleans")
+            except (AttributeError, TypeError, ValueError) as error:
                 print(f"  [cron] skipped invalid saved job: {error}")
                 continue
             scheduled_jobs[job.id] = job
