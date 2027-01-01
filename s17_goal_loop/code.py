@@ -463,8 +463,9 @@ class GoalController:
             block_cap=block_cap,
             events=list(events),
         )
-        for event in reversed(events):
-            if event.get("type") != "goal_status":
+        for index in range(len(events) - 1, -1, -1):
+            event = events[index]
+            if not isinstance(event, dict) or event.get("type") != "goal_status":
                 continue
             controller.last_status = dict(event)
             if event.get("active"):
@@ -475,6 +476,20 @@ class GoalController:
                     tokens_at_start=0,
                     last_reason=None,
                 )
+                # The consecutive block counter is not stored as an event
+                # field, so reconstruct it from the trailing run of active
+                # goal_status records. Without this, restoring a goal that
+                # already hit the Stop-hook cap resets the counter and allows
+                # the hook to block the full cap again.
+                blocks = 0
+                for previous in reversed(events[:index + 1]):
+                    if (not isinstance(previous, dict)
+                            or previous.get("type") != "goal_status"
+                            or not previous.get("active")
+                            or previous.get("reason") == "goal set"):
+                        break
+                    blocks += 1
+                controller.consecutive_blocks = blocks
             break
         return controller
 
